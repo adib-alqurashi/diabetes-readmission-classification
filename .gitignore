@@ -1,0 +1,14 @@
+# Dataset (download from UCI; see README)
+diabetic_data.csv
+IDS_mapping.csv
+notebook/diabetic_data.csv
+notebook/IDS_mapping.csv
+
+# Notebook outputs generated on run
+notebook/figures/
+notebook/results.json
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+.env
+.DS_Store
