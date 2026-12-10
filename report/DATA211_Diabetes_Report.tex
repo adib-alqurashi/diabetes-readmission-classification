@@ -1,0 +1,381 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------- Packages ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{kblue}{HTML}{000000}
+\titleformat{\section}{\large\bfseries\color{kblue}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{kblue}}{\thesubsection}{0.6em}{}
+\captionsetup{font=small,labelfont={bf,color=kblue}}
+\setlist{nosep,leftmargin=1.4em}
+\graphicspath{{figures/}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small DATA 211 -- Diabetes Readmission Classification}
+\rhead{\small Alqurashi \& Al Hazza}
+\cfoot{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% numbers.tex is generated from ../results.json by make_numbers.py
+\input{numbers.tex}
+\sloppy
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+
+% ---------- Title page ----------
+\begin{titlepage}
+\centering
+{\large King Fahd University of Petroleum and Minerals\par}
+{\normalsize Information and Computer Science Department\par}
+\vspace{2.5cm}
+{\color{kblue}\rule{\linewidth}{1pt}\par}
+\vspace{0.4cm}
+{\LARGE\bfseries Predicting 30-Day Hospital Readmission\\[4pt] of Diabetic Patients\par}
+\vspace{0.3cm}
+{\large Data Cleaning, Exploratory Analysis, Feature Engineering\\ and Decision-Tree Classification\par}
+\vspace{0.4cm}
+{\color{kblue}\rule{\linewidth}{1pt}\par}
+\vspace{2cm}
+{\large DATA 211 -- Introduction to Data Science\par}
+{\normalsize Term 261 \quad|\quad Section 01\par}
+\vspace{1.5cm}
+\begin{tabular}{ll}
+\toprule
+\textbf{Student} & \textbf{ID} \\
+\midrule
+Adib Alqurashi & 202565030 \\
+Fares Al Hazza & 202441380 \\
+\bottomrule
+\end{tabular}
+\vspace{1.5cm}
+
+{\normalsize Instructor: Prof.\ Dr.\ Usman Qamar\par}
+\vspace{0.6cm}
+{\small Code repository: \url{https://github.com/adib-alqurashi/diabetes-readmission-classification}\par}
+\vfill
+{\small December 2026\par}
+\end{titlepage}
+
+% ---------- Abstract ----------
+\begin{abstract}
+\noindent
+We predict whether a diabetic patient's hospital encounter is followed by readmission within 30 days, using
+the UCI \emph{Diabetes 130-US Hospitals} dataset (\RawRows{} encounters, \RawCols{} columns). Only \PosRate{} of
+encounters are early readmissions, so the problem is a highly imbalanced binary classification. We clean the
+data, explore it, add three derived features that summarise utilisation and medication activity, and train a
+class-weighted Decision Tree whose depth is chosen by patient-grouped cross-validation. On a held-out set of
+patients the tree reaches recall \TreeRec{}, precision \TreePrec{}, F1 \TreeFone{} and ROC-AUC \TreeAuc{}, while
+a majority-class baseline detects no readmissions at all. The data support our hypothesis: the observed
+readmission rate rises from \HypRateZero{} for patients with no prior inpatient visit to \HypRateTwo{} for
+patients with two.
+\end{abstract}
+
+% ---------- 1 ----------
+\section{Introduction and Problem Definition}
+Hospital readmission shortly after discharge is costly and often signals incomplete care. Identifying
+high-risk patients \emph{at discharge} would let a hospital target follow-up resources. We frame this as a
+binary classification problem, following the setting of Strack et al.~\cite{strack}, who released the dataset.
+
+\begin{itemize}
+  \item \textbf{Objective.} Predict whether an encounter is followed by readmission within 30 days.
+  \item \textbf{Target.} The original \texttt{readmitted} column takes the values \texttt{<30}, \texttt{>30} and
+        \texttt{NO}. We define $y=1$ for \texttt{<30} and $y=0$ otherwise.
+  \item \textbf{Hypothesis.} Encounters with more inpatient visits in the preceding year have a higher observed
+        30-day readmission rate.
+  \item \textbf{Scope.} This is a predictive study of one historical dataset; it does not make causal or
+        clinical claims.
+\end{itemize}
+
+% ---------- 2 ----------
+\section{Dataset}
+The dataset~\cite{uci} covers ten years (1999--2008) of encounters of diabetic patients at 130 US hospitals.
+Each row is one \emph{encounter}, not one patient. It is released under the CC~BY~4.0 license.
+Table~\ref{tab:data} summarises it.
+
+\begin{table}[H]
+\centering
+\caption{Dataset summary.}
+\label{tab:data}
+\begin{tabular}{lr}
+\toprule
+Measure & Value \\
+\midrule
+Encounters (rows) & \RawRows \\
+Original columns & \RawCols \\
+Unique patients & \Patients \\
+Rows of patients with more than one encounter & \RepeatRows \\
+Exact duplicate rows & \DupRows \\
+Positive / negative encounters & \PosCount{} / \NegCount \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The columns mix numerical features (length of stay, numbers of lab tests, procedures, medications, diagnoses
+and prior visits) and categorical features (demographics, admission and discharge codes, diagnosis codes,
+lab results and 23 diabetes medications).
+
+% ---------- 3 ----------
+\section{Data Cleaning}
+The CSV is read with \texttt{?} treated as missing. The literal value \texttt{None} in the lab-result columns
+means ``test not performed'', so it is kept as its own category. Table~\ref{tab:cleaning} lists each decision
+and its justification.
+
+\begin{table}[H]
+\centering
+\caption{Cleaning decisions.}
+\label{tab:cleaning}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.4cm}X}
+\toprule
+Issue & Decision and justification \\
+\midrule
+Duplicate rows & \DupRows{} exact duplicates found; the code would remove any. Repeated \emph{patients} are kept
+because their encounters are separate visits; Section~\ref{sec:split} prevents them leaking across the split. \\
+\texttt{weight} & \MissWeight{} missing: dropped, since almost no information remains. \\
+Other missing values & \texttt{medical\_specialty} (\MissSpecialty) and \texttt{payer\_code} (\MissPayer) are
+kept with an explicit \texttt{Missing} category, because missingness may itself be informative. Numerical
+gaps get the training-set median. Both imputers are fitted on training data only. \\
+Data types & \texttt{admission\_type\_id}, \texttt{discharge\_disposition\_id} and
+\texttt{admission\_source\_id} are stored as integers but are codes, so they are treated as categorical. \\
+Constant columns & \NConstCols{} columns with a single value (\ConstCols) are dropped; they cannot help any model. \\
+Outliers & The IQR rule flags, for example, \OutInpatient{} values of \texttt{number\_inpatient} and
+\OutEmergency{} of \texttt{number\_emergency}. They are \emph{kept}: high visit counts are plausible real
+values in skewed count data, not errors. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------- 4 ----------
+\section{Exploratory Data Analysis}
+
+\paragraph{Target.} Early readmission is rare: \PosCount{} of \RawRows{} encounters (\PosRate) are positive
+(Figure~\ref{fig:target}). Accuracy alone is therefore misleading, and we report precision, recall, F1 and
+ROC-AUC.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{target_distribution.png}
+\caption{Class distribution of the binary target.}
+\label{fig:target}
+\end{figure}
+
+\paragraph{Numerical features.} Figure~\ref{fig:num} compares the distributions of the two classes using
+densities, so that the imbalance does not hide shape differences. Most count variables are right-skewed. The
+clearest shift between classes is in \texttt{number\_inpatient} and \texttt{number\_emergency}; length of stay
+and number of medications are slightly higher for readmitted encounters.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{numeric_distributions.png}
+\caption{Numerical features by target class (normalised densities).}
+\label{fig:num}
+\end{figure}
+
+\paragraph{Categorical features.} Figure~\ref{fig:cat} shows the readmission rate for selected categories
+against the overall rate. The rate varies only modestly with age, A1C result and diabetes medication. The
+notebook prints the same summary for every categorical feature.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{categorical_target_rates.png}
+\caption{30-day readmission rate by age group, A1C result and diabetes medication (dashed line: overall rate).}
+\label{fig:cat}
+\end{figure}
+
+\paragraph{Correlations.} All linear correlations with the target are weak (Figure~\ref{fig:corr}); the largest
+is for \texttt{number\_inpatient}. Among features, \texttt{num\_medications} is moderately correlated with
+\texttt{time\_in\_hospital} and \texttt{num\_procedures}, but no pair is redundant enough to remove.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{correlation_heatmap.png}
+\caption{Pearson correlation matrix of the numerical features and the target.}
+\label{fig:corr}
+\end{figure}
+
+\subsection{Hypothesis Test}
+Figure~\ref{fig:hyp} groups encounters by the number of inpatient visits in the preceding year. The observed
+rate rises monotonically from \HypRateZero{} ($n=\HypNZero$) for zero visits to \HypRateOne{}
+($n=\HypNOne$) for one and \HypRateTwo{} ($n=\HypNTwo$) for two, and keeps rising for larger counts, which
+contain fewer encounters. The Spearman correlation between \texttt{number\_inpatient} and the target is
+\Spearman. \textbf{The hypothesis is supported as an association.} The groups are not randomised, so this
+does not show that prior admissions \emph{cause} readmission; sicker patients are likely to have both.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{hypothesis_inpatient.png}
+\caption{Observed 30-day readmission rate by number of previous inpatient visits (0--5).}
+\label{fig:hyp}
+\end{figure}
+
+% ---------- 5 ----------
+\section{Feature Engineering}
+
+\paragraph{Derived features.} Three features summarise information that is spread over many columns:
+\begin{align*}
+\texttt{total\_prior\_visits} &= \texttt{number\_outpatient} + \texttt{number\_emergency} + \texttt{number\_inpatient},\\
+\texttt{n\_active\_meds} &= \#\{\text{medication columns} \ne \texttt{No}\},\\
+\texttt{n\_med\_changes} &= \#\{\text{medication columns} \in \{\texttt{Up},\texttt{Down}\}\}.
+\end{align*}
+Their correlations with the target are \CorrTotalVisits, \CorrActiveMeds{} and \CorrMedChanges{} respectively.
+\texttt{total\_prior\_visits} has a stronger correlation than outpatient or emergency visits alone.
+
+\paragraph{Feature selection.} We exclude the target, the original \texttt{readmitted} column (it defines the
+target, so keeping it would leak the answer), the identifiers \texttt{encounter\_id} and \texttt{patient\_nbr},
+\texttt{weight}, and the constant columns. This leaves \NFeat{} input features: \NNum{} numerical and \NCat{}
+categorical.
+
+\paragraph{Encoding and scaling.} A scikit-learn \texttt{ColumnTransformer} applies median imputation and
+standardisation to numerical features, and constant imputation (\texttt{Missing}) followed by one-hot encoding
+to categorical features~\cite{sklearn}. Categories that appear only in the test set are ignored. Scaling does not change a
+decision tree's splits, but it is kept so the same pipeline works for scale-sensitive models. Everything is
+fitted inside a \texttt{Pipeline} on the training data only.
+
+% ---------- 6 ----------
+\section{Modelling}
+
+\subsection{Leakage-safe split}\label{sec:split}
+Because many patients have several encounters, a random row split would put the same patient in both sets
+and overstate performance. We use \texttt{GroupShuffleSplit} with \texttt{patient\_nbr} as the group, 20\% of
+patients in the test set, and seed 211. The result is \TrainRows{} training and \TestRows{} test encounters,
+with \Overlap{} shared patients. The positive rate is \TrainPos{} in training and \TestPos{} in test.
+
+\subsection{Model and depth selection}
+We use a \texttt{DecisionTreeClassifier} because its rules can be read and explained. We set
+\texttt{class\_weight='balanced'}, which weights each class inversely to its frequency, so the tree does not
+simply predict the majority class. Depth controls the bias--variance trade-off: shallow trees underfit,
+deep trees overfit. We choose \texttt{max\_depth} by 5-fold \texttt{GroupKFold} cross-validation on the
+\emph{training set only}, maximising positive-class F1. The test set is used once, for the final evaluation.
+
+
+Table~\ref{tab:cv} and Figure~\ref{fig:cv} show the result; the selected depth is \textbf{\BestDepth}.
+
+\begin{table}[H]
+\centering
+\caption{Grouped 5-fold cross-validation on the training set (means; selected depth in bold).}
+\label{tab:cv}
+\begin{tabular}{cccccc}
+\toprule
+\texttt{max\_depth} & F1 & F1 std & Precision & Recall & ROC-AUC \\
+\midrule
+\CVRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\linewidth]{cv_depth.png}
+\caption{Cross-validated F1 and ROC-AUC against tree depth.}
+\label{fig:cv}
+\end{figure}
+
+
+% ---------- 7 ----------
+\section{Results}
+Table~\ref{tab:metrics} compares the tree with a majority-class baseline on the held-out test patients.
+
+\begin{table}[H]
+\centering
+\caption{Test-set performance (positive class = readmitted within 30 days).}
+\label{tab:metrics}
+\begin{tabular}{lccccc}
+\toprule
+Model & Accuracy & Precision & Recall & F1 & ROC-AUC \\
+\midrule
+Majority-class baseline & \BaseAcc & \BasePrec & \BaseRec & \BaseFone & \BaseAuc \\
+Decision Tree (depth \BestDepth) & \TreeAcc & \TreePrec & \TreeRec & \TreeFone & \TreeAuc \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The baseline has the higher accuracy only because it predicts ``not readmitted'' for every encounter; it
+finds none of the early readmissions. The tree gives up accuracy to detect them.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{model_evaluation.png}
+\caption{Confusion matrix and ROC curve of the Decision Tree on the test set.}
+\label{fig:eval}
+\end{figure}
+
+\paragraph{Confusion matrix.} Of \ActualPos{} actual early readmissions, the tree detects \TP{} and misses
+\FN. Of its \PredPos{} positive predictions, \FP{} are false alarms. In a hospital setting a missed readmission
+is usually more costly than an extra follow-up call, which favours recall; the right threshold would depend on
+the cost of each error.
+
+
+\paragraph{Feature importance.} Figure~\ref{fig:imp} shows the inputs the tree relies on most, with the
+importance of one-hot columns summed back to their original feature. The top five are \TopFeatures.
+\texttt{number\_inpatient} and \texttt{discharge\_disposition\_id} together carry about three quarters of the
+total importance, which agrees with the hypothesis test and the EDA. Of our derived features only
+\texttt{total\_prior\_visits} appears in the top ten, with a small importance.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{feature_importance.png}
+\caption{Impurity-based feature importance of the final tree (lighter bar: derived feature).}
+\label{fig:imp}
+\end{figure}
+
+
+% ---------- 8 ----------
+\section{Conclusion and Limitations}
+\paragraph{Conclusion.} We built a full, reproducible pipeline: cleaning, EDA, feature engineering, a
+patient-grouped split, depth selection by grouped cross-validation, and a class-weighted Decision Tree. The
+data support our hypothesis that more prior inpatient visits go with a higher early-readmission rate. The
+tree detects \TreeRec{} of early readmissions (recall) with ROC-AUC \TreeAuc, but its precision is low
+(\TreePrec), so most of its alerts are false alarms. Prior utilisation and discharge disposition are the most
+useful predictors.
+
+\paragraph{Limitations.}
+\begin{itemize}
+  \item The data are historical (1999--2008) US hospital records and may not reflect current care.
+  \item The target is imbalanced and many fields are incomplete.
+  \item We evaluate one model on one patient-level split, without a temporal split or external validation.
+  \item Associations found here are not causal, and the model must not be used for clinical decisions.
+\end{itemize}
+
+\paragraph{Future work.} Compare ensemble models (random forest, gradient boosting), tune the decision
+threshold to a stated cost ratio, and group the ICD-9 diagnosis codes into clinical categories.
+
+\paragraph{Code and data.} The notebook and the \LaTeX{} source of this report are available at
+\url{https://github.com/adib-alqurashi/diabetes-readmission-classification}. The notebook runs top to bottom with seed 211 and downloads the dataset from UCI.
+
+% ---------- References ----------
+\begin{thebibliography}{9}
+\bibitem{uci} J.~Clore, K.~Cios, J.~DeShazo and B.~Strack. \emph{Diabetes 130-US Hospitals for Years
+1999--2008}. UCI Machine Learning Repository, 2014. \url{https://doi.org/10.24432/C5230J}
+\bibitem{strack} B.~Strack et al. Impact of HbA1c measurement on hospital readmission rates: analysis of
+70,000 clinical database patient records. \emph{BioMed Research International}, 2014, Article 781670.
+\bibitem{sklearn} F.~Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{Journal of Machine
+Learning Research}, 12:2825--2830, 2011.
+\end{thebibliography}
+
+% ---------- AI statement ----------
+\section*{AI-Use Statement}
+All the work in this project, including the analysis, the code, the decisions and the conclusions, was done by
+us. We used an AI assistant (a large language model) only as a helper: to guide the structure of the
+notebook and the report, and to explain technical background. We checked everything against our own
+results.
+
+\end{document}
