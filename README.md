@@ -202,6 +202,8 @@ diabetes-readmission-classification/
    jupyter nbconvert --to notebook --execute --inplace notebook/diabetes_readmission_classification.ipynb
    ```
 
+   If the download fails (for example no internet, or an SSL certificate error with Python from python.org on macOS), download the dataset from the [UCI page](https://archive.ics.uci.edu/dataset/296/diabetes-130-us-hospitals-for-years-1999-2008), unzip it and put `diabetic_data.csv` in `notebook/data/`. The notebook then reads the local file. It runs on Windows, macOS, Linux and Google Colab.
+
 3. Rebuild the report (needs a LaTeX distribution with `latexmk`, or [Tectonic](https://tectonic-typesetting.github.io)):
 
    ```bash
