@@ -42,6 +42,7 @@
 \begin{document}
 
 % ---------- Title page ----------
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \centering
 {\large King Fahd University of Petroleum and Minerals\par}
@@ -74,6 +75,7 @@ Fares Al Hazza & 202441380 \\
 \vfill
 {\small December 2026\par}
 \end{titlepage}
+\hypersetup{pageanchor=true}
 
 % ---------- Abstract ----------
 \begin{abstract}
@@ -214,8 +216,8 @@ is for \texttt{number\_inpatient}. Among features, \texttt{num\_medications} is 
 
 \subsection{Hypothesis Test}
 Figure~\ref{fig:hyp} groups encounters by the number of inpatient visits in the preceding year. The observed
-rate rises monotonically from \HypRateZero{} ($n=\HypNZero$) for zero visits to \HypRateOne{}
-($n=\HypNOne$) for one and \HypRateTwo{} ($n=\HypNTwo$) for two, and keeps rising for larger counts, which
+rate rises monotonically from \HypRateZero{} ($n$~=~\HypNZero) for zero visits to \HypRateOne{}
+($n$~=~\HypNOne) for one and \HypRateTwo{} ($n$~=~\HypNTwo) for two, and keeps rising for larger counts, which
 contain fewer encounters. The Spearman correlation between \texttt{number\_inpatient} and the target is
 \Spearman. \textbf{The hypothesis is supported as an association.} The groups are not randomised, so this
 does not show that prior admissions \emph{cause} readmission; sicker patients are likely to have both.
