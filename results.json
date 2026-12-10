@@ -1,0 +1,165 @@
+{
+  "raw_shape": [
+    101766,
+    50
+  ],
+  "clean_rows": 101766,
+  "duplicate_rows_removed": 0,
+  "constant_columns_dropped": [
+    "examide",
+    "citoglipton"
+  ],
+  "unique_patients": 71518,
+  "repeated_patient_rows": 47021,
+  "target_counts": {
+    "0": 90409,
+    "1": 11357
+  },
+  "missing_percent": {
+    "weight": 96.86,
+    "medical_specialty": 49.08,
+    "payer_code": 39.56,
+    "race": 2.23,
+    "diag_3": 1.4,
+    "diag_2": 0.35,
+    "diag_1": 0.02
+  },
+  "hypothesis_rates": {
+    "0": {
+      "n": 67630,
+      "rate": 0.0844
+    },
+    "1": {
+      "n": 19521,
+      "rate": 0.1292
+    },
+    "2": {
+      "n": 7566,
+      "rate": 0.1743
+    },
+    "3": {
+      "n": 3411,
+      "rate": 0.2029
+    },
+    "4": {
+      "n": 1622,
+      "rate": 0.2361
+    },
+    "5": {
+      "n": 812,
+      "rate": 0.314
+    }
+  },
+  "spearman_inpatient_target": 0.1384,
+  "derived_corr_with_target": {
+    "total_prior_visits": 0.1261,
+    "n_active_meds": 0.0034,
+    "n_med_changes": 0.0349
+  },
+  "n_num_features": 11,
+  "n_cat_features": 36,
+  "train_shape": [
+    81516,
+    47
+  ],
+  "test_shape": [
+    20250,
+    47
+  ],
+  "train_pos_rate": 0.1116,
+  "test_pos_rate": 0.1117,
+  "patient_overlap": 0,
+  "cv_table": [
+    {
+      "max_depth": 3,
+      "f1": 0.249,
+      "roc_auc": 0.6379,
+      "recall": 0.7079,
+      "precision": 0.1522,
+      "f1_std": 0.0093
+    },
+    {
+      "max_depth": 5,
+      "f1": 0.2597,
+      "roc_auc": 0.6514,
+      "recall": 0.5471,
+      "precision": 0.172,
+      "f1_std": 0.0106
+    },
+    {
+      "max_depth": 8,
+      "f1": 0.2667,
+      "roc_auc": 0.6516,
+      "recall": 0.5417,
+      "precision": 0.1774,
+      "f1_std": 0.0107
+    },
+    {
+      "max_depth": 10,
+      "f1": 0.2612,
+      "roc_auc": 0.6414,
+      "recall": 0.5399,
+      "precision": 0.1727,
+      "f1_std": 0.0111
+    },
+    {
+      "max_depth": 12,
+      "f1": 0.253,
+      "roc_auc": 0.6293,
+      "recall": 0.5816,
+      "precision": 0.162,
+      "f1_std": 0.0082
+    }
+  ],
+  "best_depth": 8,
+  "metrics": [
+    {
+      "model": "Majority-class baseline",
+      "accuracy": 0.8883456790123456,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.5
+    },
+    {
+      "model": "Decision Tree (depth 8)",
+      "accuracy": 0.659753086419753,
+      "precision": 0.17938772683197118,
+      "recall": 0.5727554179566563,
+      "f1": 0.2732067510548523,
+      "roc_auc": 0.6675448672758862
+    }
+  ],
+  "confusion_matrix": [
+    [
+      12065,
+      5924
+    ],
+    [
+      966,
+      1295
+    ]
+  ],
+  "top_features": {
+    "number_inpatient": 0.4119,
+    "discharge_disposition_id": 0.3309,
+    "diag_1": 0.0288,
+    "diag_2": 0.0271,
+    "diag_3": 0.0242,
+    "number_diagnoses": 0.0229,
+    "total_prior_visits": 0.0202,
+    "time_in_hospital": 0.0169,
+    "age": 0.0149,
+    "payer_code": 0.0142
+  },
+  "outliers_iqr": {
+    "time_in_hospital": 2252,
+    "num_lab_procedures": 143,
+    "num_procedures": 4954,
+    "num_medications": 2557,
+    "number_outpatient": 16739,
+    "number_emergency": 11383,
+    "number_inpatient": 7049,
+    "number_diagnoses": 281
+  }
+}
