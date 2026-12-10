@@ -1,12 +1,17 @@
-# Dataset (download from UCI; see README)
+# Dataset: downloaded by the notebook from UCI, not stored in the repository
+notebook/data/
 diabetic_data.csv
 IDS_mapping.csv
-notebook/diabetic_data.csv
-notebook/IDS_mapping.csv
 
-# Notebook outputs generated on run
-notebook/figures/
-notebook/results.json
+# LaTeX build files
+report/*.aux
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+
+# Python and Jupyter
 .ipynb_checkpoints/
 __pycache__/
 .venv/
